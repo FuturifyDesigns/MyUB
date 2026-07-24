@@ -4378,7 +4378,7 @@
             let attendeeIds = going.slice(0,30).map(r=>r.user_id);
             let profiles = [];
             if (attendeeIds.length){
-                const { data } = await supabaseClient.from('profiles').select('id,username,avatar_url').in('id', attendeeIds);
+                const { data } = await supabaseClient.from('profiles').select('id,student_id,full_name,avatar_url').in('id', attendeeIds);
                 profiles = data||[];
             }
             const user = await ensureUser();
@@ -4403,7 +4403,7 @@
                     ${(isAdmin || e.creator_id===user.id) ? `<button class="rsvp-btn rsvp-btn-danger" onclick="deleteEvent('${e.id}')">Delete</button>` : ''}
                 </div>
                 <h4 style="font-size:13px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Attendees</h4>
-                <div class="attendee-grid">${profiles.map(p=>`<img class="attendee-avatar" src="${esc(p.avatar_url||'/favicon-48x48.png')}" title="${esc(p.username||'')}" onclick="location.href='profile.html?u='+encodeURIComponent('${esc(p.username||'')}')" loading="lazy" decoding="async">`).join('') || '<span style="color:var(--text-dim);font-size:13px;">No attendees yet</span>'}</div>
+                <div class="attendee-grid">${profiles.map(p=>`<img class="attendee-avatar" src="${esc(p.avatar_url||'/favicon-48x48.png')}" title="${esc(p.full_name||p.student_id||'')}" onclick="location.href='profile.html?user='+encodeURIComponent('${esc(p.id||'')}')" loading="lazy" decoding="async">`).join('') || '<span style="color:var(--text-dim);font-size:13px;">No attendees yet</span>'}</div>
             `;
         };
         window.closeEventDetail = function(){ document.getElementById('eventDetailModal').style.display='none'; history.replaceState(null,'',location.pathname); };

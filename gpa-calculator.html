@@ -3337,14 +3337,14 @@
         async function loadProfile() {
             const { data, error } = await supabaseClient
                 .from('profiles')
-                .select('program_type, program_name, full_name, first_name, last_name, student_id, username, year_of_study')
+                .select('program_type, program_name, full_name, first_name, last_name, student_id, year_of_study')
                 .eq('id', currentUser.id)
-                .single();
+                .maybeSingle();
             
             if (data) {
                 userProfile = Object.assign({}, data, {
                     email: (currentUser && currentUser.email) || '',
-                    username: data.username || (currentUser && currentUser.user_metadata && currentUser.user_metadata.username) || ''
+                    username: (currentUser && currentUser.user_metadata && currentUser.user_metadata.username) || data.student_id || ''
                 });
                 updateProgression();
             } else if (currentUser) {

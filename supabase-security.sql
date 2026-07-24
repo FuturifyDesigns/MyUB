@@ -116,6 +116,12 @@ for each row execute function public.myub_notifications_guard();
 -- alter table public.announcements enable row level security;
 -- alter table public.user_reports enable row level security;
 
+-- 5) Optional: username column (app currently uses student_id / auth metadata)
+-- Only run if you want a dedicated public username field:
+-- alter table public.profiles add column if not exists username text;
+-- create unique index if not exists profiles_username_unique
+--   on public.profiles (lower(username)) where username is not null;
+
 -- Example: only admins manage announcements
 -- create policy announcements_admin_all on public.announcements
 --   for all using (public.myub_is_admin()) with check (public.myub_is_admin());
