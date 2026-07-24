@@ -44,7 +44,7 @@
     ensureMeta('name', 'referrer', 'strict-origin-when-cross-origin');
     ensureMeta('http-equiv', 'Content-Security-Policy',
         "default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests; " +
-        "img-src 'self' data: blob: https:; media-src 'self' blob: https:; " +
+        "img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; " +
         "font-src 'self' https://fonts.gstatic.com data:; " +
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://onesignal.com https://cdn.onesignal.com; " +
         "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://cdn.onesignal.com https://api.onesignal.com https://onesignal.com https://static.cloudflareinsights.com; " +
