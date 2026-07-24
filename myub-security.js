@@ -46,10 +46,10 @@
         "default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests; " +
         "img-src 'self' data: blob: https:; media-src 'self' blob: https:; " +
         "font-src 'self' https://fonts.gstatic.com data:; " +
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; " +
-        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://cdn.onesignal.com https://api.onesignal.com https://static.cloudflareinsights.com; " +
-        "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.onesignal.com https://api.onesignal.com https://*.onesignal.com https://push.myub.online https://uploads.myub.online https://files.myub.online https://0.peerjs.com wss://0.peerjs.com https://unpkg.com https://static.cloudflareinsights.com; " +
-        "worker-src 'self' blob:; frame-src 'self' https://cdn.onesignal.com"
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://onesignal.com https://cdn.onesignal.com; " +
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://cdn.onesignal.com https://api.onesignal.com https://onesignal.com https://static.cloudflareinsights.com; " +
+        "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.onesignal.com https://api.onesignal.com https://onesignal.com https://*.onesignal.com https://push.myub.online https://uploads.myub.online https://files.myub.online https://0.peerjs.com wss://0.peerjs.com https://unpkg.com https://static.cloudflareinsights.com; " +
+        "worker-src 'self' blob:; frame-src 'self' https://cdn.onesignal.com https://onesignal.com"
     );
 })();
 
