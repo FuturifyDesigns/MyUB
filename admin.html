@@ -2,19 +2,20 @@
 <html lang="en" class="myub-enhanced">
 <head>
     <meta charset="UTF-8">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content, maximum-scale=1.0, user-scalable=no">
     <title>Admin Panel - MyUB</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" integrity="sha384-g4NTh/Iv5PPU4xPyhEWqPcwtNXOvdaDI8LLnyYfyNZOjKJeYQyjzQ9X5275eBjpt" crossorigin="anonymous" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" integrity="sha384-Z3REaz79l2IaAZqJsSABtTbhjgOUYyV3p90XNnAPCSHg3EMTz1fouunq9WZRtj3d" crossorigin="anonymous" defer></script>
     <link rel="stylesheet" href="myub-theme.css?v=35">
     <script src="myub-transitions.js?v=8" defer></script>
     <script src="myub-animations.js?v=6" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="myub-security.js"></script>
-    <script src="myub-auth.js?v=2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js" integrity="sha384-z2hqtpr/vSDZ8zSjLOiNgnR/mpU799AD93s6rvkNJLI6Hl0YlKXEhDtREzNT749S" crossorigin="anonymous"></script>
+    <script src="myub-security.js?v=9"></script>
+    <script src="myub-auth.js?v=3"></script>
     <script src="myub-upload.js"></script>
     <style>
         /* ==========================================================
@@ -2019,8 +2020,8 @@
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndldXh0d21hcW1iaHNranBqZHlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQ3NTYzMTcsImV4cCI6MjA4MDMzMjMxN30.J-0Nd0MY6-g_ltbBNHwOulqZuQfb8mKIRgx0dAaJ76o';
         const supabaseClient = MyUBAuth.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-        // ADMIN USER ID - Only this user can access admin panel
-        const ADMIN_USER_ID = '80d10c97-c596-4739-aaa3-6dc2132e6304'; // Replace with your actual user ID
+        // Legacy UUID kept as secondary gate only — primary check is profiles.is_admin (RLS must enforce).
+        const ADMIN_USER_ID = '80d10c97-c596-4739-aaa3-6dc2132e6304';
 
         let currentUser = null;
         let allUsers = [];
@@ -2035,9 +2036,15 @@
         document.addEventListener('DOMContentLoaded', async () => {
             const { data: { user } } = await supabaseClient.auth.getUser();
             if (!user) { window.location.href = 'index.html'; return; }
-            
-            // Check admin access
-            if (user.id !== ADMIN_USER_ID) {
+
+            var access = { ok: false };
+            if (window.MyUBSecurity && MyUBSecurity.adminProtection) {
+                access = await MyUBSecurity.adminProtection.checkAdminAccess(supabaseClient, ADMIN_USER_ID);
+            } else {
+                access = { ok: user.id === ADMIN_USER_ID };
+            }
+
+            if (!access.ok) {
                 document.getElementById('accessDenied').style.display = 'flex';
                 return;
             }
@@ -2436,7 +2443,7 @@
                                 <button class="btn-icon text-red" title="Dismiss" onclick="updateReportStatus('${r.id}', 'dismissed')">
                                     <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"/></svg>
                                 </button>
-                                <button class="btn-icon text-orange" title="Warn User" onclick="openWarningModal('${r.reported?.id}', '${escapeHtml(r.reported?.full_name || 'User')}')">
+                                <button class="btn-icon text-orange" title="Warn User" type="button" data-action="warn-user" data-user-id="${r.reported?.id || ''}" data-user-name="${escapeHtml(r.reported?.full_name || 'User')}">
                                     <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                                 </button>
                             </div>
@@ -2580,8 +2587,8 @@
                         <td><span class="status-badge ${u.is_banned ? 'banned' : 'active'}">${u.is_banned ? 'Banned' : 'Active'}</span></td>
                         <td>
                             <button class="btn btn-sm btn-outline" onclick="viewUser('${u.id}')">View</button>
-                            ${u.id !== ADMIN_USER_ID ? `<button class="btn btn-sm" style="background:var(--orange);color:white;" onclick="openWarningModal('${u.id}', '${escapeHtml(u.full_name || 'User')}')">Warn</button>` : ''}
-                            ${u.id !== ADMIN_USER_ID ? `<button class="btn btn-sm ${u.is_banned ? 'btn-primary' : 'btn-danger'}" onclick="toggleBan('${u.id}', ${!u.is_banned})">${u.is_banned ? 'Unban' : 'Ban'}</button>` : ''}
+                            ${u.id !== ADMIN_USER_ID ? `<button class="btn btn-sm" style="background:var(--orange);color:white;" type="button" data-action="warn-user" data-user-id="${u.id}" data-user-name="${escapeHtml(u.full_name || 'User')}">Warn</button>` : ''}
+                            ${u.id !== ADMIN_USER_ID ? `<button class="btn btn-sm ${u.is_banned ? 'btn-primary' : 'btn-danger'}" type="button" data-action="toggle-ban" data-user-id="${u.id}" data-ban="${u.is_banned ? '0' : '1'}">${u.is_banned ? 'Unban' : 'Ban'}</button>` : ''}
                         </td>
                     </tr>
                 `).join('');
@@ -3224,11 +3231,24 @@
         
         function openWarningModal(userId, userName) {
             warningTargetUserId = userId;
-            document.getElementById('warningUserName').textContent = userName;
+            document.getElementById('warningUserName').textContent = userName || 'User';
             document.getElementById('warningType').value = 'behavior';
             document.getElementById('warningMessage').value = '';
             document.getElementById('warningModal').classList.add('show');
         }
+
+        // Avoid XSS from user names inside onclick="..." — use data attributes instead
+        document.addEventListener('click', function (e) {
+            var btn = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+            if (!btn) return;
+            var action = btn.getAttribute('data-action');
+            if (action === 'warn-user') {
+                openWarningModal(btn.getAttribute('data-user-id'), btn.getAttribute('data-user-name') || 'User');
+            } else if (action === 'toggle-ban') {
+                var ban = btn.getAttribute('data-ban') === '1';
+                toggleBan(btn.getAttribute('data-user-id'), ban);
+            }
+        });
         
         function closeWarningModal() {
             document.getElementById('warningModal').classList.remove('show');

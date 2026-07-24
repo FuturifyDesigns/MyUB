@@ -2,13 +2,14 @@
 <html lang="en" class="myub-enhanced">
 <head>
     <meta charset="UTF-8">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- myub-perf-preconnects -->
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="preconnect" href="https://unpkg.com" crossorigin>
     <link rel="dns-prefetch" href="https://cdn.onesignal.com">
     <link rel="dns-prefetch" href="https://files.myub.online">
-    <link rel="preconnect" href="https://myub-uploads.futurifydesigns.workers.dev" crossorigin>
+    <link rel="preconnect" href="https://uploads.myub.online" crossorigin>
 
     <link rel="preconnect" href="https://files.myub.online" crossorigin>
     <link rel="dns-prefetch" href="https://unpkg.com">
@@ -19,12 +20,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="myub-security.js"></script>
-    <script src="myub-auth.js?v=2"></script>
-    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" integrity="sha384-g4NTh/Iv5PPU4xPyhEWqPcwtNXOvdaDI8LLnyYfyNZOjKJeYQyjzQ9X5275eBjpt" crossorigin="anonymous" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" integrity="sha384-Z3REaz79l2IaAZqJsSABtTbhjgOUYyV3p90XNnAPCSHg3EMTz1fouunq9WZRtj3d" crossorigin="anonymous" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js" integrity="sha384-z2hqtpr/vSDZ8zSjLOiNgnR/mpU799AD93s6rvkNJLI6Hl0YlKXEhDtREzNT749S" crossorigin="anonymous"></script>
+    <script src="myub-security.js?v=9"></script>
+    <script src="myub-auth.js?v=3"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous" defer></script>
     <script src="myub-calls.js" defer></script>
     <script src="myub-utils.js"></script>
     <script src="myub-mobile.js"></script>
@@ -38,7 +39,7 @@
     <script src="myub-animations.js?v=6" defer></script>
     
     <!-- OneSignal Push Notifications -->
-    <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+    <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" integrity="sha384-7YpHVolAFDpb8RJ17kGMpKF4Mslv8OUimPj7wuiD74hWUmvdw9bF61CpstPHdTLe" crossorigin="anonymous" defer></script>
     
     <!-- PWA Meta Tags -->
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2260,12 +2261,12 @@
                     <h4><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" width="20" height="20" style="vertical-align:middle;margin-right:6px;"><path d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>Found a Bug? Have Suggestions?</h4>
                     <p>We're constantly improving MyUB. Your feedback helps us make it better for everyone!</p>
                     <div class="contact-links">
-                        <a href="/cdn-cgi/l/email-protection#fc9a8988898e959a8598998f959b928fbc9b919d9590d29f9391" class="contact-link">
+                        <a href="mailto:futurifydesigns@gmail.com" class="contact-link">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
                                 <polyline points="22,6 12,13 2,6"/>
                             </svg>
-                            <span class="__cf_email__" data-cfemail="b7d1c2c3c2c5ded1ced3d2c4ded0d9c4f7d0dad6dedb99d4d8da">[email&#160;protected]</span>
+                            futurifydesigns@gmail.com
                         </a>
                         <a href="https://wa.me/26777783823" target="_blank" class="contact-link">
                             <svg viewBox="0 0 24 24" fill="currentColor">
@@ -2601,7 +2602,7 @@
         </div>
     </div>
 
-    <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+    <script>
         // Supabase
         const SUPABASE_URL = 'https://weuxtwmaqmbhskjpjdyi.supabase.co';
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndldXh0d21hcW1iaHNranBqZHlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQ3NTYzMTcsImV4cCI6MjA4MDMzMjMxN30.J-0Nd0MY6-g_ltbBNHwOulqZuQfb8mKIRgx0dAaJ76o';
@@ -4169,7 +4170,7 @@
             if (ev && ev.cover_r2_key){
                 try {
                     const { data: { session } } = await supabaseClient.auth.getSession();
-                    await fetch('https://myub-uploads.futurifydesigns.workers.dev/delete-cover', {
+                    await fetch('https://uploads.myub.online/delete-cover', {
                         method:'POST',
                         headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
                         body: JSON.stringify({ event_id: eventId })
@@ -4329,7 +4330,7 @@
                     } else {
                         try {
                             const { data: { session } } = await supabaseClient.auth.getSession();
-                            const r = await fetch('https://myub-uploads.futurifydesigns.workers.dev/presign', {
+                            const r = await fetch('https://uploads.myub.online/presign', {
                                 method:'POST',
                                 headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
                                 body: JSON.stringify({ fileName:file.name, mimeType:file.type, fileSize:file.size, kind:'event_cover', event_id:targetEventId })

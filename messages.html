@@ -2,6 +2,7 @@
 <html lang="en" class="myub-enhanced">
 <head>
     <meta charset="UTF-8">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- myub-perf-preconnects -->
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
@@ -14,11 +15,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="myub-security.js"></script>
-    <script src="myub-auth.js?v=2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" integrity="sha384-g4NTh/Iv5PPU4xPyhEWqPcwtNXOvdaDI8LLnyYfyNZOjKJeYQyjzQ9X5275eBjpt" crossorigin="anonymous" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" integrity="sha384-Z3REaz79l2IaAZqJsSABtTbhjgOUYyV3p90XNnAPCSHg3EMTz1fouunq9WZRtj3d" crossorigin="anonymous" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js" integrity="sha384-z2hqtpr/vSDZ8zSjLOiNgnR/mpU799AD93s6rvkNJLI6Hl0YlKXEhDtREzNT749S" crossorigin="anonymous"></script>
+    <script src="myub-security.js?v=9"></script>
+    <script src="myub-auth.js?v=3"></script>
     <script src="myub-calls.js" defer></script>
     <script src="myub-utils.js"></script>
     <script src="myub-mobile.js"></script>
@@ -3214,14 +3215,14 @@
                 cancelReply();
                 messages.push(data); renderMessages(); await loadConversations();
                 
-                // Send push notification via Cloudflare Worker
+                // Send push notification via edge relay
                 try {
                     const senderProfile = await supabaseClient.from('profiles').select('full_name').eq('id', currentUser.id).single();
                     const senderName = senderProfile.data?.full_name || 'Someone';
                     const preview = content.length > 50 ? content.substring(0, 50) + "..." : content;
                     
-                    // Call Cloudflare Worker to send OneSignal notification
-                    const notifResponse = await fetch('https://myub-push-notifications.futurifydesigns.workers.dev', {
+                    // Call push relay to send OneSignal notification
+                    const notifResponse = await fetch('https://push.myub.online', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
@@ -3747,7 +3748,15 @@
             if (existing) existing.remove();
             const toast = document.createElement('div');
             toast.className = 'friend-online-toast';
-            toast.innerHTML = `<div style="width:10px;height:10px;background:#22c55e;border-radius:50%;animation:pulse 1s infinite;"></div><span><strong>${friendName}</strong> is now online</span>`;
+            const dot = document.createElement('div');
+            dot.style.cssText = 'width:10px;height:10px;background:#22c55e;border-radius:50%;animation:pulse 1s infinite;';
+            const span = document.createElement('span');
+            const strong = document.createElement('strong');
+            strong.textContent = friendName || 'Friend';
+            span.appendChild(strong);
+            span.appendChild(document.createTextNode(' is now online'));
+            toast.appendChild(dot);
+            toast.appendChild(span);
             toast.style.cssText = 'position:fixed;top:80px;right:20px;background:linear-gradient(135deg,#065f46,#047857);color:white;padding:14px 20px;border-radius:12px;display:flex;align-items:center;gap:12px;z-index:9999;animation:slideInRight 0.3s ease;box-shadow:0 4px 20px rgba(4,120,87,0.4);font-size:14px;';
             const style = document.createElement('style');
             style.textContent = '@keyframes slideInRight{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}';

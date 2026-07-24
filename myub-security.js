@@ -1,13 +1,60 @@
 /**
  * MyUB Security Enhancement Module
- * Version: 1.1.0
- * 
- * This script adds essential security layers to MyUB application.
- * Include this script in all HTML pages BEFORE other scripts.
+ * Version: 1.3.0
+ *
+ * Load this script early on every page (after charset meta, before app logic).
+ * Provides XSS helpers, auth abuse locks, HTTPS enforcement, and meta CSP fallback.
  */
 
 // =============================================
-// CONSOLE PROTECTION (Must run first!)
+// BOOT: HTTPS + meta security fallbacks (run first)
+// =============================================
+(function () {
+    'use strict';
+
+    try {
+        var host = window.location.hostname || '';
+        var isLocal = host === 'localhost' || host === '127.0.0.1' || host.indexOf('192.168.') === 0 || host.indexOf('10.') === 0;
+        if (!isLocal && window.location.protocol === 'http:') {
+            window.location.replace('https://' + window.location.host + window.location.pathname + window.location.search + window.location.hash);
+            return;
+        }
+    } catch (_) {}
+
+    function ensureMeta(attr, key, content) {
+        try {
+            var sel = attr === 'http-equiv'
+                ? 'meta[http-equiv="' + key + '"]'
+                : 'meta[name="' + key + '"]';
+            var existing = document.head && document.head.querySelector(sel);
+            if (existing) return;
+            var m = document.createElement('meta');
+            if (attr === 'http-equiv') m.setAttribute('http-equiv', key);
+            else m.setAttribute('name', key);
+            m.setAttribute('content', content);
+            if (document.head) {
+                var charset = document.head.querySelector('meta[charset]');
+                if (charset && charset.nextSibling) document.head.insertBefore(m, charset.nextSibling);
+                else document.head.insertBefore(m, document.head.firstChild);
+            }
+        } catch (_) {}
+    }
+
+    // Meta can enforce a subset of controls when edge HTTP headers are unavailable.
+    ensureMeta('name', 'referrer', 'strict-origin-when-cross-origin');
+    ensureMeta('http-equiv', 'Content-Security-Policy',
+        "default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests; " +
+        "img-src 'self' data: blob: https:; media-src 'self' blob: https:; " +
+        "font-src 'self' https://fonts.gstatic.com data:; " +
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; " +
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://cdn.onesignal.com; " +
+        "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.onesignal.com https://*.onesignal.com https://push.myub.online https://uploads.myub.online https://files.myub.online https://0.peerjs.com wss://0.peerjs.com; " +
+        "worker-src 'self' blob:; frame-src 'self' https://cdn.onesignal.com"
+    );
+})();
+
+// =============================================
+// CONSOLE PROTECTION
 // =============================================
 (function() {
     'use strict';
@@ -15,7 +62,7 @@
     // Disable verbose logging in production
     if (window.location.hostname !== 'localhost' && 
         window.location.hostname !== '127.0.0.1' &&
-        window.location.hostname !== '192.168.') {
+        window.location.hostname.indexOf('192.168.') !== 0) {
         
         const noop = function() {};
         
@@ -209,31 +256,128 @@
     };
 
     // =============================================
-    // 5. RATE LIMITING (Client-side)
+    // 5. RATE LIMITING & AUTH ABUSE LOCKS (Client)
     // =============================================
-    
+    // NOTE: Client limits slow casual abuse only. Enable Supabase Auth rate limits
+    // and Turnstile/CAPTCHA for real protection. See SECURITY.md / supabase-security.sql.
+
     MyUBSecurity.rateLimiter = {
-        requests: {},
-        
-        check: function(action, limit = 10, windowMs = 60000) {
-            const now = Date.now();
-            const key = action;
-            
-            if (!this.requests[key]) {
-                this.requests[key] = [];
-            }
-            
-            // Remove old requests outside the window
-            this.requests[key] = this.requests[key].filter(time => now - time < windowMs);
-            
-            if (this.requests[key].length >= limit) {
-                console.warn('Security: Rate limit exceeded for action:', action);
+        memory: {},
+
+        check: function (action, limit, windowMs) {
+            limit = limit == null ? 10 : limit;
+            windowMs = windowMs == null ? 60000 : windowMs;
+            var now = Date.now();
+            var key = String(action || 'default');
+            if (!this.memory[key]) this.memory[key] = [];
+            this.memory[key] = this.memory[key].filter(function (t) { return now - t < windowMs; });
+            if (this.memory[key].length >= limit) {
                 return false;
             }
-            
-            this.requests[key].push(now);
+            this.memory[key].push(now);
             return true;
         }
+    };
+
+    /**
+     * Persistent auth abuse guard (survives refresh; still bypassable by clearing storage).
+     * Use before login / signup / password-reset attempts.
+     */
+    MyUBSecurity.authGuard = {
+        STORAGE_KEY: 'myub_auth_abuse_v1',
+
+        _read: function () {
+            try {
+                return JSON.parse(localStorage.getItem(this.STORAGE_KEY) || '{}') || {};
+            } catch (_) {
+                return {};
+            }
+        },
+
+        _write: function (data) {
+            try {
+                localStorage.setItem(this.STORAGE_KEY, JSON.stringify(data));
+            } catch (_) {}
+        },
+
+        /**
+         * @param {string} action e.g. 'login', 'signup', 'reset'
+         * @param {{limit?:number, windowMs?:number, lockMs?:number}} opts
+         * @returns {{ok:boolean, retryAfterSec?:number, message?:string}}
+         */
+        allow: function (action, opts) {
+            opts = opts || {};
+            var limit = opts.limit != null ? opts.limit : 5;
+            var windowMs = opts.windowMs != null ? opts.windowMs : 15 * 60 * 1000;
+            var lockMs = opts.lockMs != null ? opts.lockMs : 15 * 60 * 1000;
+            var now = Date.now();
+            var store = this._read();
+            var entry = store[action] || { fails: [], lockedUntil: 0 };
+
+            if (entry.lockedUntil && now < entry.lockedUntil) {
+                var wait = Math.ceil((entry.lockedUntil - now) / 1000);
+                return {
+                    ok: false,
+                    retryAfterSec: wait,
+                    message: 'Too many attempts. Try again in ' + Math.ceil(wait / 60) + ' minute(s).'
+                };
+            }
+
+            entry.fails = (entry.fails || []).filter(function (t) { return now - t < windowMs; });
+            if (entry.fails.length >= limit) {
+                entry.lockedUntil = now + lockMs;
+                store[action] = entry;
+                this._write(store);
+                return {
+                    ok: false,
+                    retryAfterSec: Math.ceil(lockMs / 1000),
+                    message: 'Too many attempts. Account protection locked this action temporarily.'
+                };
+            }
+
+            // Also apply short in-memory burst limit
+            if (!MyUBSecurity.rateLimiter.check('burst_' + action, 3, 10000)) {
+                return {
+                    ok: false,
+                    retryAfterSec: 10,
+                    message: 'Please wait a few seconds before trying again.'
+                };
+            }
+
+            store[action] = entry;
+            this._write(store);
+            return { ok: true };
+        },
+
+        recordFailure: function (action) {
+            var store = this._read();
+            var entry = store[action] || { fails: [], lockedUntil: 0 };
+            entry.fails = entry.fails || [];
+            entry.fails.push(Date.now());
+            store[action] = entry;
+            this._write(store);
+        },
+
+        recordSuccess: function (action) {
+            var store = this._read();
+            if (store[action]) {
+                store[action].fails = [];
+                store[action].lockedUntil = 0;
+                this._write(store);
+            }
+        }
+    };
+
+    /** Escape a string for safe inclusion inside a single-quoted JS/HTML attribute context */
+    MyUBSecurity.escapeJsString = function (str) {
+        return String(str == null ? '' : str)
+            .replace(/\\/g, '\\\\')
+            .replace(/'/g, "\\'")
+            .replace(/"/g, '\\"')
+            .replace(/\n/g, '\\n')
+            .replace(/\r/g, '\\r')
+            .replace(/</g, '\\u003c')
+            .replace(/>/g, '\\u003e');
     };
 
     // =============================================
@@ -280,35 +424,51 @@
     // =============================================
     // 7. ADMIN PAGE PROTECTION
     // =============================================
-    
+    // Client checks are bypassable. Real enforcement MUST be Supabase RLS + is_admin.
+
     MyUBSecurity.adminProtection = {
-        // This should be validated server-side, but adds client-side layer
-        checkAdminAccess: async function(supabaseClient, expectedAdminId) {
+        /**
+         * Prefer profiles.is_admin; fallback to optional expectedAdminId UUID.
+         * @returns {Promise<{ok:boolean, user:object|null, profile:object|null, reason?:string}>}
+         */
+        checkAdminAccess: async function (supabaseClient, expectedAdminId) {
             try {
-                const { data: { user } } = await supabaseClient.auth.getUser();
-                
+                if (!supabaseClient) {
+                    return { ok: false, user: null, profile: null, reason: 'no_client' };
+                }
+                var userRes = await supabaseClient.auth.getUser();
+                var user = userRes && userRes.data && userRes.data.user;
                 if (!user) {
-                    console.warn('Security: No authenticated user');
-                    return false;
+                    return { ok: false, user: null, profile: null, reason: 'unauthenticated' };
                 }
-                
-                // Verify user ID matches expected admin
-                if (user.id !== expectedAdminId) {
-                    console.warn('Security: User is not admin');
-                    return false;
+
+                var sessionRes = await supabaseClient.auth.getSession();
+                if (!sessionRes || !sessionRes.data || !sessionRes.data.session) {
+                    return { ok: false, user: user, profile: null, reason: 'no_session' };
                 }
-                
-                // Double-check session is valid
-                const { data: { session } } = await supabaseClient.auth.getSession();
-                if (!session) {
-                    console.warn('Security: No valid session');
-                    return false;
+
+                var profileRes = await supabaseClient
+                    .from('profiles')
+                    .select('id, is_admin, is_banned')
+                    .eq('id', user.id)
+                    .maybeSingle();
+                var profile = profileRes && profileRes.data;
+
+                if (profile && profile.is_banned === true) {
+                    try { await supabaseClient.auth.signOut(); } catch (_) {}
+                    return { ok: false, user: user, profile: profile, reason: 'banned' };
                 }
-                
-                return true;
+
+                var isAdminFlag = !!(profile && (profile.is_admin === true || profile.is_admin === 'true' || profile.is_admin === 1));
+                var matchesLegacyId = !!(expectedAdminId && user.id === expectedAdminId);
+
+                if (!isAdminFlag && !matchesLegacyId) {
+                    return { ok: false, user: user, profile: profile, reason: 'not_admin' };
+                }
+
+                return { ok: true, user: user, profile: profile };
             } catch (e) {
-                console.error('Security: Admin check failed:', e);
-                return false;
+                return { ok: false, user: null, profile: null, reason: 'error' };
             }
         }
     };
@@ -714,7 +874,9 @@
     }
     
     // Log security module loaded
-    console.log('MyUB Security Module v1.0.0 loaded');
+    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+        console.log('MyUB Security Module v1.2.0 loaded');
+    }
 
     // =============================================
     // 14. EXPORT FOR GLOBAL ACCESS
@@ -725,20 +887,6 @@
 })();
 
 /**
- * SECURITY RECOMMENDATIONS FOR SERVER-SIDE (Supabase):
- * 
- * 1. Enable Row Level Security (RLS) on ALL tables
- * 2. Never expose service_role key in client-side code
- * 3. Use proper RLS policies:
- *    - Users can only read/write their own data
- *    - Admin functions should use Supabase Edge Functions
- * 
- * 4. Add these Supabase settings:
- *    - Enable email confirmation
- *    - Set strong password requirements
- *    - Enable MFA for admin accounts
- * 
- * 5. Add server-side rate limiting via Supabase Edge Functions
- * 
- * 6. Regular security audits and dependency updates
+ * SERVER-SIDE REQUIREMENTS (cannot be enforced by this file alone):
+ * See SECURITY.md and supabase-security.sql in the repo root.
  */

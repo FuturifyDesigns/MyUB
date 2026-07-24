@@ -2,6 +2,7 @@
 <html lang="en" class="myub-enhanced">
 <head>
     <meta charset="UTF-8">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- myub-perf-preconnects -->
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
@@ -22,12 +23,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="myub-security.js"></script>
-    <script src="myub-auth.js?v=2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js" integrity="sha384-z2hqtpr/vSDZ8zSjLOiNgnR/mpU799AD93s6rvkNJLI6Hl0YlKXEhDtREzNT749S" crossorigin="anonymous"></script>
+    <script src="myub-security.js?v=9"></script>
+    <script src="myub-auth.js?v=3"></script>
     <link rel="stylesheet" href="myub-theme.css?v=35">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" integrity="sha384-g4NTh/Iv5PPU4xPyhEWqPcwtNXOvdaDI8LLnyYfyNZOjKJeYQyjzQ9X5275eBjpt" crossorigin="anonymous" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" integrity="sha384-Z3REaz79l2IaAZqJsSABtTbhjgOUYyV3p90XNnAPCSHg3EMTz1fouunq9WZRtj3d" crossorigin="anonymous" defer></script>
     <script src="myub-transitions.js?v=8" defer></script>
     <script src="myub-animations.js?v=6" defer></script>
     <style>
@@ -1904,7 +1905,7 @@
             <div class="page-footer-brand">
                 <span class="footer-copy">&copy; 2026 MyUB</span>
                 <span aria-hidden="true">&middot;</span>
-                <span class="footer-built">Built by <a href="https://futurifydesigns.github.io" target="_blank" rel="noopener">Futurify Designs</a></span>
+                <span class="footer-built">Built by Futurify Designs</span>
             </div>
             <div class="page-footer-links">
                 <a href="privacy.html">Privacy</a>
@@ -2274,6 +2275,15 @@
             e.preventDefault();
             hideAlert();
 
+            // Abuse lock — client-side throttle (also enable Supabase Auth rate limits)
+            if (window.MyUBSecurity && MyUBSecurity.authGuard) {
+                var gate = MyUBSecurity.authGuard.allow('login', { limit: 5, windowMs: 15 * 60 * 1000, lockMs: 15 * 60 * 1000 });
+                if (!gate.ok) {
+                    showAlert(gate.message || 'Too many login attempts. Please wait and try again.');
+                    return;
+                }
+            }
+
             const loginEmailInput = document.getElementById('loginEmail');
             const email = loginEmailInput.value.trim().toLowerCase();
             if (!email) {
@@ -2281,6 +2291,10 @@
                 return;
             }
             const password = document.getElementById('loginPassword').value;
+            if (!password) {
+                showAlert('Please enter your password.');
+                return;
+            }
             setLoading('loginBtn', true);
             const rememberMe = document.getElementById('rememberMe').checked;
             const hadPersist = MyUBAuth.shouldPersistLogin();
@@ -2298,6 +2312,9 @@
                 });
                 
                 if (error) {
+                    if (window.MyUBSecurity && MyUBSecurity.authGuard) {
+                        MyUBSecurity.authGuard.recordFailure('login');
+                    }
                     // Check if it's an email not confirmed error
                     if (error.message.includes('Email not confirmed')) {
                         showAlert('Please verify your email before signing in. Check your inbox.', 'warning');
@@ -2315,18 +2332,15 @@
                 
                 // Check if user is banned
                 const { data: profile, error: profileError } = await supabaseClient.from('profiles').select('is_banned').eq('id', data.user.id).single();
-                console.log('Profile check:', profile, profileError);
                 
                 if (profile && profile.is_banned === true) {
-                    console.log('User is banned, signing out');
                     await supabaseClient.auth.signOut();
                     showAlert('Your account has been suspended. Please contact an administrator.', 'error');
                     return;
                 }
                 
                 // Check for unban notification (user was recently unbanned)
-                console.log('Checking for unban notification...');
-                const { data: unbanNotif, error: unbanError } = await supabaseClient.from('notifications')
+                const { data: unbanNotif } = await supabaseClient.from('notifications')
                     .select('*')
                     .eq('user_id', data.user.id)
                     .eq('type', 'unban')
@@ -2334,20 +2348,20 @@
                     .order('created_at', { ascending: false })
                     .limit(1);
                 
-                console.log('Unban notification check:', unbanNotif, unbanError);
-                
                 if (unbanNotif && unbanNotif.length > 0) {
-                    console.log('Found unban notification, setting flag');
-                    // Mark as read
                     await supabaseClient.from('notifications').update({ is_read: true }).eq('id', unbanNotif[0].id);
-                    // Store flag to show welcome back popup on dashboard
                     localStorage.setItem('myub_show_unban_welcome', 'true');
                 }
 
+                // Remember email only — never store passwords
                 if (rememberMe) {
-                    MyUBAuth.saveRememberedCredentials(email, password);
+                    MyUBAuth.saveRememberedCredentials(email);
                 } else {
                     MyUBAuth.clearRememberedCredentials();
+                }
+
+                if (window.MyUBSecurity && MyUBSecurity.authGuard) {
+                    MyUBSecurity.authGuard.recordSuccess('login');
                 }
                 
                 showAlert('Success! Redirecting...', 'success');
@@ -2356,7 +2370,10 @@
                     else navigateWithTransition('dashboard.html');
                 }, 900);
             } catch (err) {
-                showAlert(err.message);
+                if (window.MyUBSecurity && MyUBSecurity.authGuard) {
+                    MyUBSecurity.authGuard.recordFailure('login');
+                }
+                showAlert(err.message || 'Sign in failed. Check your email and password.');
             } finally {
                 setLoading('loginBtn', false);
             }
@@ -2430,6 +2447,14 @@
         async function handleSignup(e) {
             e.preventDefault();
             hideAlert();
+
+            if (window.MyUBSecurity && MyUBSecurity.authGuard) {
+                var signupGate = MyUBSecurity.authGuard.allow('signup', { limit: 3, windowMs: 30 * 60 * 1000, lockMs: 30 * 60 * 1000 });
+                if (!signupGate.ok) {
+                    showAlert(signupGate.message || 'Too many signup attempts. Please wait and try again.');
+                    return;
+                }
+            }
 
             if (!document.getElementById('agreeTerms').checked) {
                 showAlert('Please agree to the Terms of Service and Privacy Policy to create an account.');
@@ -2521,8 +2546,15 @@
                 
                 // Check if user already exists but unconfirmed
                 if (data.user && data.user.identities && data.user.identities.length === 0) {
+                    if (window.MyUBSecurity && MyUBSecurity.authGuard) {
+                        MyUBSecurity.authGuard.recordFailure('signup');
+                    }
                     showAlert('An account with this email already exists. Please sign in or check your email for verification.', 'warning');
                     return;
+                }
+
+                if (window.MyUBSecurity && MyUBSecurity.authGuard) {
+                    MyUBSecurity.authGuard.recordSuccess('signup');
                 }
                 
                 // Show verification screen
@@ -2530,6 +2562,9 @@
                 showVerificationScreen(email);
                 
             } catch (err) {
+                if (window.MyUBSecurity && MyUBSecurity.authGuard) {
+                    MyUBSecurity.authGuard.recordFailure('signup');
+                }
                 showAlert(err.message);
             } finally {
                 setLoading('signupBtn', false);
@@ -2539,6 +2574,13 @@
         // Forgot Password
         async function forgotPassword(e) {
             e.preventDefault();
+            if (window.MyUBSecurity && MyUBSecurity.authGuard) {
+                var resetGate = MyUBSecurity.authGuard.allow('reset', { limit: 3, windowMs: 30 * 60 * 1000, lockMs: 30 * 60 * 1000 });
+                if (!resetGate.ok) {
+                    showAlert(resetGate.message || 'Too many reset attempts. Please wait and try again.');
+                    return;
+                }
+            }
             const loginEmailInput = document.getElementById('loginEmail');
             const email = loginEmailInput.value.trim().toLowerCase();
             if (!email) { showAlert('Enter your email first'); return; }
@@ -2554,8 +2596,14 @@
                     redirectTo: 'https://www.myub.online/reset-password.html'
                 });
                 if (error) throw error;
+                if (window.MyUBSecurity && MyUBSecurity.authGuard) {
+                    MyUBSecurity.authGuard.recordSuccess('reset');
+                }
                 showAlert('Password reset link sent to your email! Check your inbox.', 'success');
             } catch (err) {
+                if (window.MyUBSecurity && MyUBSecurity.authGuard) {
+                    MyUBSecurity.authGuard.recordFailure('reset');
+                }
                 showAlert(err.message);
             } finally {
                 forgotLink.textContent = originalText;

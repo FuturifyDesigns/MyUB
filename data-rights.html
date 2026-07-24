@@ -2,6 +2,7 @@
 <html lang="en" class="myub-enhanced">
 <head>
     <meta charset="UTF-8">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Your Data Rights - MyUB</title>
     <meta name="description" content="Exercise your rights under Botswana's Data Protection Act, 2024 with MyUB.">
@@ -56,13 +57,13 @@
 
         <form class="form-card" id="rightsForm" onsubmit="return submitRightsRequest(event)">
             <label for="fullName">Full name</label>
-            <input id="fullName" name="fullName" required autocomplete="name" placeholder="As on your MyUB account">
+            <input id="fullName" name="fullName" required autocomplete="name" placeholder="As on your MyUB account" maxlength="120">
 
             <label for="email">UB email</label>
-            <input id="email" name="email" type="email" required autocomplete="email" placeholder="yourid@ub.ac.bw">
+            <input id="email" name="email" type="email" required autocomplete="email" placeholder="yourid@ub.ac.bw" maxlength="120">
 
             <label for="studentId">Student ID (optional)</label>
-            <input id="studentId" name="studentId" maxlength="9" placeholder="9-digit student ID">
+            <input id="studentId" name="studentId" maxlength="9" placeholder="9-digit student ID" inputmode="numeric" pattern="[0-9]*">
 
             <label for="requestType">Request type</label>
             <select id="requestType" name="requestType" required>
@@ -95,17 +96,26 @@
     </main>
 
     <footer class="legal-footer">
-        &copy; 2026 MyUB &middot; Built by <a href="https://futurifydesigns.github.io" target="_blank" rel="noopener">Futurify Designs</a>
+        &copy; 2026 MyUB &middot; Built by Futurify Designs
         &middot; Data subject rights
     </footer>
     <script>
         function submitRightsRequest(e) {
             e.preventDefault();
-            var name = document.getElementById('fullName').value.trim();
-            var email = document.getElementById('email').value.trim();
-            var studentId = document.getElementById('studentId').value.trim();
+            try {
+                var key = 'myub_rights_form_ts';
+                var last = parseInt(localStorage.getItem(key) || '0', 10);
+                if (last && Date.now() - last < 60000) {
+                    alert('Please wait a minute before sending another request.');
+                    return false;
+                }
+            } catch (_) {}
+            var name = document.getElementById('fullName').value.trim().slice(0, 120);
+            var email = document.getElementById('email').value.trim().slice(0, 120);
+            var studentId = document.getElementById('studentId').value.trim().replace(/\D/g, '').slice(0, 9);
             var type = document.getElementById('requestType').value;
-            var details = document.getElementById('details').value.trim();
+            var details = document.getElementById('details').value.trim().slice(0, 4000);
+            if (!name || !email || !type) return false;
             var body =
                 'MyUB Data Subject Request (Botswana Data Protection Act, 2024)%0D%0A%0D%0A' +
                 'Name: ' + encodeURIComponent(name) + '%0D%0A' +
@@ -113,6 +123,7 @@
                 'Student ID: ' + encodeURIComponent(studentId || 'N/A') + '%0D%0A' +
                 'Request type: ' + encodeURIComponent(type) + '%0D%0A%0D%0A' +
                 'Details:%0D%0A' + encodeURIComponent(details) + '%0D%0A';
+            try { localStorage.setItem('myub_rights_form_ts', String(Date.now())); } catch (_) {}
             window.location.href = 'mailto:privacy@myub.online?subject=' +
                 encodeURIComponent('MyUB Data Request — ' + type) + '&body=' + body;
             return false;

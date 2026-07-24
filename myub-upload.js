@@ -3,7 +3,7 @@
 // Usage: window.MyUBUpload.pickAndUpload({ kind: 'note', courseCode: 'CSI201' }).then(row => ...)
 
 (function () {
-  const WORKER_URL = 'https://myub-uploads.futurifydesigns.workers.dev';
+  const UPLOADS_URL = 'https://uploads.myub.online';
   const ALLOWED = {
     'application/pdf': '.pdf',
     'image/jpeg': '.jpg',
@@ -40,7 +40,7 @@
 
     // 2. Get presigned URL from worker
     const { data: { session } } = await supabaseClient.auth.getSession();
-    const presignRes = await fetch(WORKER_URL, {
+    const presignRes = await fetch(UPLOADS_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -133,7 +133,7 @@
   // because browsers can't delete from R2 directly.
   async function hardDelete(noteFileId) {
     const { data: { session } } = await supabaseClient.auth.getSession();
-    const res = await fetch(`${WORKER_URL}/delete`, {
+    const res = await fetch(`${UPLOADS_URL}/delete`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -176,7 +176,7 @@
   }
 
   // Public download URL — assumes R2 bucket is fronted by a public custom domain
-  // (e.g. files.myub.app). Configure in Cloudflare R2 settings.
+  // Public object URL base for uploaded files.
   function publicUrl(r2Key) {
     return `https://files.myub.online/${r2Key}`;
   }

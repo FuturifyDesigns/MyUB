@@ -1,0 +1,7 @@
+﻿Contact: mailto:security@myub.online
+Contact: mailto:privacy@myub.online
+Expires: 2027-07-24T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://www.myub.online/.well-known/security.txt
+Policy: https://www.myub.online/privacy.html
+Acknowledgments: https://www.myub.online/security-thanks.html

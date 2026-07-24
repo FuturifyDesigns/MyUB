@@ -1,15 +1,17 @@
-# robots.txt for myub.online
-
-User-agent: *
+﻿User-agent: *
 Allow: /
+Allow: /.well-known/security.txt
+Disallow: /admin.html
+Disallow: /debug-page.html
+Disallow: /onesignal-debug.html
+Disallow: /notification-diagnostic.html
+Disallow: /enable-notifications.html
+Disallow: /SECURITY.md
+Disallow: /supabase-security.sql
+Disallow: /README.md
+Disallow: /_headers
+Disallow: /_redirects
+Disallow: /supabase-email-templates/
+Disallow: /security-thanks.html
 
-# Allow Google to crawl favicons
-User-agent: Googlebot-Image
-Allow: /favicon.ico
-Allow: /favicon-48x48.png
-Allow: /favicon-32x32.png
-Allow: /favicon-16x16.png
-Allow: /apple-touch-icon.png
-
-# Sitemap location
 Sitemap: https://www.myub.online/sitemap.xml

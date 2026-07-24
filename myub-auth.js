@@ -1,12 +1,27 @@
 /**
- * MyUB shared auth helpers — Remember Me + Supabase storage
+ * MyUB Auth helpers
+ * - Remember Me stores EMAIL ONLY (never passwords)
+ * - Session persistence uses localStorage vs sessionStorage
+ *
+ * SECURITY: Passwords must never be written to localStorage/sessionStorage.
+ * Old base64 password keys are wiped on load.
  */
 (function (global) {
     'use strict';
 
     var REMEMBER_FLAG_KEY = 'myub_remember_me';
     var REMEMBER_EMAIL_KEY = 'myub_remembered_email';
-    var REMEMBER_PASSWORD_KEY = 'myub_remembered_password_b64';
+    /** @deprecated Legacy key — wiped on every load; never write here again */
+    var LEGACY_PASSWORD_KEY = 'myub_remembered_password_b64';
+
+    function wipeLegacyPasswordStorage() {
+        try {
+            global.localStorage.removeItem(LEGACY_PASSWORD_KEY);
+            global.sessionStorage.removeItem(LEGACY_PASSWORD_KEY);
+        } catch (_) {}
+    }
+
+    wipeLegacyPasswordStorage();
 
     function shouldPersistLogin() {
         try {
@@ -18,7 +33,6 @@
 
     function preferencesAllowed() {
         if (!global.MyUBConsent) return true;
-        // If user has not decided yet, allow temporary remember-me until they choose.
         if (typeof global.MyUBConsent.hasDecision === 'function' && !global.MyUBConsent.hasDecision()) {
             return true;
         }
@@ -55,31 +69,17 @@
         return client;
     }
 
-    function encodePassword(password) {
+    /**
+     * Remember email only. The password argument is ignored (kept for call-site compatibility).
+     */
+    function saveRememberedCredentials(email) {
         try {
-            return global.btoa(unescape(global.encodeURIComponent(password)));
-        } catch (_) {
-            return '';
-        }
-    }
-
-    function decodePassword(encoded) {
-        if (!encoded) return '';
-        try {
-            return global.decodeURIComponent(global.escape(global.atob(encoded)));
-        } catch (_) {
-            return '';
-        }
-    }
-
-    function saveRememberedCredentials(email, password) {
-        try {
-            if (!email || !password) return;
+            wipeLegacyPasswordStorage();
+            if (!email) return;
             if (!preferencesAllowed()) {
                 ensurePreferencesForRememberMe();
             }
-            global.localStorage.setItem(REMEMBER_EMAIL_KEY, email);
-            global.localStorage.setItem(REMEMBER_PASSWORD_KEY, encodePassword(password));
+            global.localStorage.setItem(REMEMBER_EMAIL_KEY, String(email).trim().toLowerCase());
             global.localStorage.setItem(REMEMBER_FLAG_KEY, 'true');
         } catch (_) {}
     }
@@ -87,7 +87,7 @@
     function clearRememberedCredentials() {
         try {
             global.localStorage.removeItem(REMEMBER_EMAIL_KEY);
-            global.localStorage.removeItem(REMEMBER_PASSWORD_KEY);
+            wipeLegacyPasswordStorage();
             global.localStorage.setItem(REMEMBER_FLAG_KEY, 'false');
         } catch (_) {}
     }
@@ -100,17 +100,22 @@
     }
 
     function loadRememberedCredentials() {
+        wipeLegacyPasswordStorage();
         var loginEmail = global.document.getElementById('loginEmail');
         var loginPassword = global.document.getElementById('loginPassword');
         var rememberCheckbox = global.document.getElementById('rememberMe');
         if (!loginEmail || !rememberCheckbox) return;
+
+        // Never auto-fill passwords from storage
+        if (loginPassword && loginPassword.value && global.localStorage.getItem(LEGACY_PASSWORD_KEY)) {
+            loginPassword.value = '';
+        }
 
         var rememberMe = shouldPersistLogin() && preferencesAllowed();
         rememberCheckbox.checked = rememberMe;
         rememberCheckbox.setAttribute('aria-checked', rememberMe ? 'true' : 'false');
 
         if (!rememberMe) {
-            // Keep flag honest if preferences were revoked
             if (shouldPersistLogin() && !preferencesAllowed()) {
                 clearRememberedCredentials();
             }
@@ -121,34 +126,21 @@
         if (email) {
             loginEmail.value = email;
         }
-
-        if (loginPassword) {
-            var password = decodePassword(global.localStorage.getItem(REMEMBER_PASSWORD_KEY));
-            if (password) {
-                loginPassword.value = password;
-            }
-        }
     }
 
     function handleRememberMeChange() {
         var rememberCheckbox = global.document.getElementById('rememberMe');
         var loginEmail = global.document.getElementById('loginEmail');
-        var loginPassword = global.document.getElementById('loginPassword');
         if (!rememberCheckbox) return;
 
+        wipeLegacyPasswordStorage();
         rememberCheckbox.setAttribute('aria-checked', rememberCheckbox.checked ? 'true' : 'false');
 
         if (rememberCheckbox.checked) {
             ensurePreferencesForRememberMe();
             var email = loginEmail ? loginEmail.value.trim().toLowerCase() : '';
-            var password = loginPassword ? loginPassword.value : '';
-            if (email && password) {
-                saveRememberedCredentials(email, password);
-            } else if (email) {
-                try {
-                    global.localStorage.setItem(REMEMBER_EMAIL_KEY, email);
-                    global.localStorage.setItem(REMEMBER_FLAG_KEY, 'true');
-                } catch (_) {}
+            if (email) {
+                saveRememberedCredentials(email);
             } else {
                 try {
                     global.localStorage.setItem(REMEMBER_FLAG_KEY, 'true');
@@ -159,7 +151,6 @@
         }
     }
 
-    // If user turns off Preferences in the cookie modal, drop remember-me data.
     try {
         global.addEventListener('myub-consent-changed', function (e) {
             var detail = e && e.detail;
@@ -180,6 +171,7 @@
         clearRememberedCredentials: clearRememberedCredentials,
         loadRememberedCredentials: loadRememberedCredentials,
         handleRememberMeChange: handleRememberMeChange,
-        syncRememberCheckbox: syncRememberCheckbox
+        syncRememberCheckbox: syncRememberCheckbox,
+        wipeLegacyPasswordStorage: wipeLegacyPasswordStorage
     };
 })(typeof window !== 'undefined' ? window : this);

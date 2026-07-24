@@ -852,6 +852,8 @@
                 if (typeof Peer === 'undefined') {
                     const script = document.createElement('script');
                     script.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+                    script.integrity = 'sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR';
+                    script.crossOrigin = 'anonymous';
                     script.onload = () => {
                         initPeerJS();
                         subscribeToCallSignals();
